@@ -1,0 +1,176 @@
+
+/* =========================
+   LATEST NOTES SECTION
+========================= */
+
+.latest-notes-section {
+    padding: 60px 8%;
+   
+}
+
+.latest-notes-section .section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+}
+
+.latest-notes-section .section-label {
+    color: #2563eb;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.latest-notes-section h2 {
+    font-size: 30px;
+    color: #172554;
+    margin-top: 8px;
+    
+}
+
+/* Notes Grid */
+
+.latest-notes-grid {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(250px, 1fr)
+    );
+    gap: 24px;
+}
+
+/* Individual Card */
+
+.latest-note-card {
+    background: #ffffff;
+    padding: 24px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    transition: all 0.3s ease;
+}
+
+.latest-note-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 12px 25px rgba(15, 23, 42, 0.08);
+    border-color: #bfdbfe;
+}
+
+/* PDF Icon */
+
+.note-icon {
+    width: 48px;
+    height: 48px;
+    background: #eff6ff;
+    color: #2563eb;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 800;
+    margin-bottom: 20px;
+}
+
+/* Card Content */
+
+.latest-note-card h3 {
+    font-size: 19px;
+    color: #1e293b;
+    margin-bottom: 10px;
+}
+
+.latest-note-card p {
+    color: #64748b;
+    font-size: 14px;
+}
+
+/* Note Details */
+
+.note-card-details {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 20px 0;
+    font-size: 12px;
+    color: #64748b;
+}
+
+/* Preview Button */
+
+.note-preview-btn {
+    display: inline-block;
+    padding: 11px 18px;
+    background: #2563eb;
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: 0.3s;
+}
+
+.note-preview-btn:hover {
+    background: #1d4ed8;
+}
+
+/* Loading / Empty Messages */
+
+.notes-message {
+    text-align: center;
+    padding: 35px 15px;
+    color: #64748b;
+    background: white;
+    border-radius: 12px;
+}
+
+.error-message {
+    color: #dc2626;
+}
+
+/* Empty Notes */
+
+.empty-notes {
+    text-align: center;
+    padding: 45px 20px;
+    background: white;
+    border-radius: 14px;
+}
+
+.empty-icon {
+    font-size: 35px;
+    color: #64748b;
+    margin-bottom: 15px;
+}
+
+.empty-notes p {
+    color: #64748b;
+    margin: 10px 0 20px;
+}
+
+/* Mobile Responsive */
+
+@media (max-width: 600px) {
+
+    .latest-notes-section {
+        padding: 40px 5%;
+    }
+
+    .latest-notes-section h2 {
+        font-size: 23px;
+    }
+
+    .latest-notes-section .section-heading {
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .latest-notes-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .note-card-details {
+        justify-content: flex-start;
+    }
+}

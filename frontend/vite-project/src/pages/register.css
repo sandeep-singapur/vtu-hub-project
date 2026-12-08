@@ -1,0 +1,161 @@
+
+/* Register Page */
+
+.register-page {
+  min-height: 100vh;
+  background: #0b1120;
+  color: #f8fafc;
+}
+
+/* Register section */
+.register-section {
+  min-height: calc(100vh - 76px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 45px 20px;
+}
+
+/* Register card */
+.register-card {
+  width: 100%;
+  max-width: 460px;
+  padding: 38px;
+  background: #111c30;
+  border: 1px solid #263449;
+  border-radius: 16px;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.25);
+}
+
+/* Heading */
+.register-card h1 {
+  font-size: 32px;
+  margin: 12px 0;
+  color: #f8fafc;
+}
+
+.register-otp-card { width: min(100%, 480px); }
+.register-otp-card .field { display: grid; gap: 8px; }
+.register-otp-card .otp-input { text-align: center; letter-spacing: .55em; font-size: 24px; font-weight: 700; padding-left: 1em; }
+.register-otp-card .resend-button { width: 100%; }
+.register-otp-card .text-button { border: 0; background: transparent; color: #93c5fd; cursor: pointer; padding: 5px; }
+.register-otp-card .text-button:disabled { opacity: .55; cursor: not-allowed; }
+
+.register-card > p {
+  color: #94a3b8;
+  font-size: 14px;
+  margin-bottom: 25px;
+}
+
+.section-label {
+  color: #3b82f6;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+/* Form */
+.register-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.register-card form div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.register-card label {
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Inputs */
+.register-card input {
+  width: 100%;
+  padding: 13px 15px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  color: #f8fafc;
+  font-size: 14px;
+  outline: none;
+  transition: 0.3s ease;
+  box-sizing: border-box;
+}
+
+.register-card input::placeholder {
+  color: #64748b;
+}
+
+.register-card input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+/* Register button */
+.register-card button {
+  width: 100%;
+  padding: 14px;
+  background: #3b82f6;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.3s ease;
+}
+
+.register-card button:hover {
+  background: #2563eb;
+  transform: translateY(-2px);
+}
+
+.register-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Error message */
+.register-card .error-message {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.1);
+  padding: 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  margin: 0;
+}
+
+/* Login link */
+.register-card .auth-link {
+  text-align: center;
+  margin-top: 22px;
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+.register-card .auth-link a {
+  color: #3b82f6;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.register-card .auth-link a:hover {
+  text-decoration: underline;
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+  .register-card {
+    padding: 27px 21px;
+  }
+
+  .register-card h1 {
+    font-size: 27px;
+  }
+}

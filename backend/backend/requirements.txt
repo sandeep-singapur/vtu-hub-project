@@ -1,0 +1,8 @@
+Django
+django-cors-headers
+djangorestframework
+djangorestframework-simplejwt
+psycopg[binary]
+python-dotenv
+google-auth
+requests

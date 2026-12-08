@@ -1,0 +1,147 @@
+
+.notes-page {
+    min-height: 100vh;
+    padding: 40px 6%;
+    background: #0b1120;
+    color: #ffffff;
+}
+
+.notes-heading {
+    margin-bottom: 35px;
+}
+
+.notes-heading h1 {
+    font-size: 32px;
+    margin-bottom: 10px;
+}
+
+.notes-heading p {
+    color: #94a3b8;
+}
+
+.notes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 22px;
+}
+
+.note-card {
+    background: #151f32;
+    border: 1px solid #263449;
+    padding: 22px;
+    border-radius: 14px;
+    transition: 0.3s;
+}
+
+.note-card:hover {
+    transform: translateY(-5px);
+    border-color: #3b82f6;
+}
+
+.note-icon {
+    font-size: 30px;
+    margin-bottom: 15px;
+}
+
+.note-card h3 {
+    font-size: 19px;
+    margin-bottom: 8px;
+}
+
+.note-subject {
+    color: #60a5fa;
+    font-size: 14px;
+}
+
+.note-description {
+    color: #94a3b8;
+    margin: 15px 0;
+    line-height: 1.5;
+}
+
+.note-meta,
+.note-stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    color: #94a3b8;
+    font-size: 12px;
+    margin-top: 15px;
+}
+
+.note-actions {
+    margin-top: 20px;
+}
+
+.note-actions button {
+    width: 100%;
+    padding: 11px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.note-actions button:hover {
+    background: #1d4ed8;
+}
+
+.notes-message {
+    padding: 60px;
+    text-align: center;
+    background: #0b1120;
+    color: white;
+    min-height: 100vh;
+}
+
+.error {
+    color: #f87171;
+}
+
+@media (max-width: 600px) {
+    .notes-page {
+        padding: 25px 5%;
+    }
+
+    .notes-heading h1 {
+        font-size: 26px;
+    }
+}
+
+
+.notes-search-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 25px 0;
+}
+
+.notes-search-form input {
+    flex: 1;
+    min-width: 150px;
+    padding: 12px;
+    background: #1E293B;
+    color: #F8FAFC;
+    border: 1px solid #263449;
+    border-radius: 8px;
+}
+
+.notes-search-form input::placeholder {
+    color: #94A3B8;
+}
+
+.notes-search-form button {
+    padding: 12px 20px;
+    background: #3B82F6;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.notes-search-form button:hover {
+    background: #2563EB;
+}
