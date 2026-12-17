@@ -15,4 +15,3 @@ export const verifyRegistrationOtp = (data) => api.post("/register/verify-otp/",
 export const resendRegistrationOtp = (data) => api.post("/register/resend-otp/", data);
 export const loginStudent = (data) => api.post("/token/", data);
 export const loginWithGoogle = (credential) => api.post("/google-login/", { credential });
-export const recordNoteView = (id) => api.post(`/notes/${id}/view/`);

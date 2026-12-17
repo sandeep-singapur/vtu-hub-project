@@ -5,7 +5,7 @@
 1. In [Google Cloud Console](https://console.cloud.google.com/), create or select a project and configure its OAuth consent screen.
 2. Create an OAuth client ID with application type **Web application**.
 3. Add the frontend’s exact origins under **Authorized JavaScript origins**. For local Vite development, add `http://localhost:5173` and, if you use it, `http://127.0.0.1:5173`. Add the production site origin when deploying.
-4. Copy the client ID into `frontend/vite-project/.env.local` as `VITE_GOOGLE_CLIENT_ID` and into `backend/backend/backend/.env` as `GOOGLE_CLIENT_ID`. The frontend and backend example files show the expected format. Use the same client ID on both sides.
+4. Copy the client ID into `frontend/vite-project/.env.local` as `VITE_GOOGLE_CLIENT_ID` and into `backend/backend/.env` as `GOOGLE_CLIENT_ID`. The frontend and backend example files show the expected format. Use the same client ID on both sides, then restart both servers.
 
 This app uses Google Identity Services in popup mode: the browser callback sends the returned ID token to the Django API. A Google redirect URI and client secret are not needed for this flow. The backend verifies the token and its audience before using any account claims. Do not put a client secret in the frontend.
 

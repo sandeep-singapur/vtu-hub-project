@@ -23,8 +23,10 @@ export default function Navbar() {
   return <header className="navbar">
     <Link to="/" className="brand"><span className="brand-mark">V</span><span>VTU<span>Hub</span></span></Link>
     <nav className="nav-links" aria-label="Main navigation">
-      <NavLink to="/" end>Home</NavLink><NavLink to="/notes">Explore</NavLink><NavLink to="/upload">Upload</NavLink>{isLoggedIn && <NavLink to="/dashboard">My dashboard</NavLink>}
+      <NavLink to="/" end>Home</NavLink><NavLink to="/notes">Explore</NavLink><NavLink to="/upload">Upload</NavLink><NavLink to="/about">About</NavLink>{isLoggedIn && <NavLink to="/dashboard">My dashboard</NavLink>}
     </nav>
-    <div className="nav-actions">{isLoggedIn ? <button className="button button-quiet" onClick={logout}>Log out</button> : <><Link className="button button-quiet" to="/login">Log in</Link><Link className="button button-primary" to="/register">Get started</Link></>}</div>
+    <div className="nav-actions">{isLoggedIn ? <div className="nav-profile">
+      <button className="nav-avatar-button" onClick={logout} aria-label="Log out" title="Log out"><img className="nav-profile-avatar" src="/profile-avatar.svg" alt="" /></button>
+    </div> : <><Link className="button button-quiet" to="/login">Log in</Link><Link className="button button-primary" to="/register">Get started</Link></>}</div>
   </header>;
 }

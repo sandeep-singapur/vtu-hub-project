@@ -29,7 +29,6 @@ urlpatterns = [
     path('comments/<int:pk>/delete/',views.delete_comment,name='delete_comment'),
     path('admin/notes/<int:pk>/approve/',views.approve_note,name='approve_note'),
     path('admin/notes/<int:pk>/reject/',views.reject_note,name='reject_note'),
-    path('notes/<int:pk>/view/',views.count_note_view,name='count_note_view'),
     path('notes/popular/',views.popular_notes,name='popular_notes'),
     path('notes/most-downloaded/',views.most_downloaded_notes,name='most_downloaded_notes'),
     path('catalog/', views.catalog, name='catalog'),

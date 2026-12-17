@@ -6,8 +6,10 @@ import UploadNotes from "./pages/UploadNotes";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import RegistrationVerification from "./pages/RegistrationVerification";
 import Footer from "./components/Footer";
 import FooterInfoPage from "./pages/FooterInfoPage";
+import About from "./pages/About";
 
 function ProtectedRoute({ children }) {
   const location = useLocation();
@@ -25,7 +27,8 @@ function App() {
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/about" element={<FooterInfoPage />} />
+        <Route path="/verify-registration" element={<RegistrationVerification />} />
+        <Route path="/about" element={<About />} />
         <Route path="/contact" element={<FooterInfoPage />} />
         <Route path="/help" element={<FooterInfoPage />} />
         <Route path="/privacy" element={<FooterInfoPage />} />

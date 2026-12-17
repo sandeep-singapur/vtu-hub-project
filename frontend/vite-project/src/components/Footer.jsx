@@ -46,8 +46,14 @@ export default function Footer() {
 
         <div className="footer-column">
           <h2>Follow VTUHub</h2>
-          {socialLinks.map((label) => (
-            <span className="footer-placeholder" key={label}>{label} <em>(URL to be added)</em></span>
+          {socialLinks.map((label) => label === "GitHub" ? (
+            <a key={label} href="https://github.com/sandeep-singapur" target="_blank" rel="noreferrer">GitHub ↗</a>
+          ) : label === "Instagram" ? (
+            <a key={label} href="https://www.instagram.com/im.sandeep___33?lqvp=emt4Y2czMDJleHAx" target="_blank" rel="noreferrer">Instagram ↗</a>
+          ) : label === "LinkedIn" ? (
+            <a key={label} href="https://www.linkedin.com/in/sandeep-singapur-43baa9388?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noreferrer">LinkedIn ↗</a>
+          ) : (
+            <span className="footer-placeholder" key={label}>{label} <em>()</em></span>
           ))}
         </div>
       </div>

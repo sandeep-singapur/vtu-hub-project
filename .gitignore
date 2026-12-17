@@ -5,10 +5,22 @@
 venv/
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Local Django databases and uploaded note files
+*.sqlite3
+db.sqlite3
+media/
 
 node_modules/
 build/
 dist/
+dist-ssr/
+.cache/
+.vite/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
 
 .DS_Store

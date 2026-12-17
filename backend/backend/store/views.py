@@ -1,3 +1,4 @@
+import logging
 import re
 import uuid
 import secrets
@@ -18,11 +19,11 @@ from django.db.models import Q
 from django.db.models import F
 from django.shortcuts import get_object_or_404
 from django.db.models import Avg
+from django.http import FileResponse
+import mimetypes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.permissions import IsAdminUser
-from django.http import FileResponse
-import mimetypes
 from rest_framework.permissions import AllowAny
 from rest_framework.throttling import SimpleRateThrottle
 
@@ -64,6 +65,8 @@ from .serializers import (
     VerifyRegistrationOtpSerializer,
     ResendRegistrationOtpSerializer
 )
+
+logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
@@ -123,6 +126,12 @@ def create_info(request):
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+    if not all((settings.EMAIL_HOST, settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)):
+        return Response(
+            {'detail': 'Email delivery is not configured. Set the backend SMTP host, username, and password.'},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
     values = serializer.validated_data
     email = values['email']
     now = timezone.now()
@@ -160,13 +169,15 @@ def create_info(request):
             [email], fail_silently=False,
         )
     except Exception:
+        logger.exception('Failed to send registration verification email')
         pending.delete()
-        return Response({'detail': 'Could not send the verification email. Check email configuration and try again.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({'detail': 'Could not send the verification email. Check the Gmail App Password and SMTP connection, then try again.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     return Response({'detail': 'Verification code sent. Check your inbox.'}, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@transaction.atomic
 def verify_registration_otp(request):
     serializer = VerifyRegistrationOtpSerializer(data=request.data)
     if not serializer.is_valid():
@@ -174,7 +185,7 @@ def verify_registration_otp(request):
     email = serializer.validated_data['email'].strip().lower()
     otp = serializer.validated_data['otp']
     try:
-        pending = PendingRegistration.objects.get(email=email)
+        pending = PendingRegistration.objects.select_for_update().get(email=email)
     except PendingRegistration.DoesNotExist:
         return Response({'detail': 'Verification session not found. Request a new code.'}, status=status.HTTP_400_BAD_REQUEST)
     if pending.otp_expires_at <= timezone.now():
@@ -213,20 +224,26 @@ def resend_registration_otp(request):
     # Keep the response indistinguishable for unknown addresses.
     if pending is None:
         return Response({'detail': 'If a registration is pending, a new code will be sent when allowed.'}, status=status.HTTP_200_OK)
+    if not all((settings.EMAIL_HOST, settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)):
+        return Response(
+            {'detail': 'Email delivery is not configured. Set the backend SMTP host, username, and password.'},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
     now = timezone.now()
     if pending.resend_available_at > now:
         wait = max(1, int((pending.resend_available_at - now).total_seconds()))
         return Response({'detail': 'Please wait before requesting another code.', 'retry_after': wait}, status=status.HTTP_429_TOO_MANY_REQUESTS)
     otp = f"{secrets.randbelow(1_000_000):06d}"
     pending.otp_hash = make_password(otp)
+    try:
+        send_mail('Your VTUHub verification code', f'Your VTUHub verification code is {otp}. It expires in 5 minutes.', settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER, [email], fail_silently=False)
+    except Exception:
+        logger.exception('Failed to resend registration verification email')
+        return Response({'detail': 'Could not send the verification email. Check the Gmail App Password and SMTP connection, then try again.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     pending.otp_expires_at = now + timedelta(minutes=5)
     pending.resend_available_at = now + timedelta(seconds=60)
     pending.attempts = 0
     pending.save(update_fields=['otp_hash', 'otp_expires_at', 'resend_available_at', 'attempts'])
-    try:
-        send_mail('Your VTUHub verification code', f'Your VTUHub verification code is {otp}. It expires in 5 minutes.', settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER, [email], fail_silently=False)
-    except Exception:
-        return Response({'detail': 'Could not send the verification email. Try again later.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     return Response({'detail': 'Verification code sent. Check your inbox.'}, status=status.HTTP_200_OK)
 
 @api_view(['POST'])
@@ -354,8 +371,16 @@ def notes_open(request, pk):
             status=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE
         )
 
+    try:
+        file_handle = note.file.open('rb')
+    except (OSError, ValueError):
+        return Response({"error": "Unable to open file"}, status=status.HTTP_404_NOT_FOUND)
+
+    # Count actual PDF previews, including visitors who are not signed in.
+    Notes.objects.filter(id=pk).update(view_count=F('view_count') + 1)
+
     response = FileResponse(
-        note.file.open('rb'),
+        file_handle,
         content_type='application/pdf',
         as_attachment=False,
         filename=note.file.name.split('/')[-1]
@@ -843,37 +868,6 @@ def reject_note(request, pk):
         {"message": "Note rejected successfully"},
         status=status.HTTP_200_OK
     )
-
-
-from .models import Notes, NoteView
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def count_note_view(request, pk):
-
-    note = get_object_or_404(
-        Notes,
-        id=pk,
-        status='approved'
-    )
-
-    view, created = NoteView.objects.get_or_create(
-        note=note,
-        user=request.user
-    )
-
-    if created:
-        Notes.objects.filter(id=pk).update(
-            view_count=F('view_count') + 1
-        )
-
-    note.refresh_from_db()
-
-    return Response({
-        "message": "View recorded" if created else "Already viewed",
-        "view_count": note.view_count
-    }, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
