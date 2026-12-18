@@ -3,6 +3,9 @@ django-cors-headers
 djangorestframework
 djangorestframework-simplejwt
 psycopg[binary]
+dj-database-url
+whitenoise
+gunicorn
 python-dotenv
 google-auth
 requests
