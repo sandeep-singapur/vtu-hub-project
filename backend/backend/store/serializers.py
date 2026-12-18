@@ -5,7 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import userinfo, Semseter, Subject, Notes, NoteLike,NoteRating,NoteComment,NoteReport
+from .models import userinfo, Semseter, Subject, Module, Notes, NoteLike,NoteRating,NoteComment,NoteReport
 
 
 class registerSerializer(serializers.ModelSerializer):
@@ -107,6 +107,9 @@ class ResendRegistrationOtpSerializer(serializers.Serializer):
 
 
 class NoteSerializer(serializers.ModelSerializer):
+    module_number = serializers.IntegerField(source='module.module_number', read_only=True, allow_null=True)
+    subject = serializers.PrimaryKeyRelatedField(queryset=Subject.objects.all(), required=False, allow_null=True)
+    subject_other = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=150)
 
     class Meta:
         model = Notes
@@ -126,6 +129,39 @@ class NoteSerializer(serializers.ModelSerializer):
                 "Maximum file size is 10 MB."
             )
 
+        return value
+
+    def validate(self, attrs):
+        subject = attrs.get('subject', getattr(self.instance, 'subject', None))
+        module = attrs.get('module', getattr(self.instance, 'module', None))
+        subject_other = attrs.get('subject_other', '').strip()
+        if not subject and not subject_other:
+            raise serializers.ValidationError({'subject': 'Choose a subject or enter a new subject code.'})
+        return attrs
+
+    def _resolve_catalog_fields(self, validated_data):
+        subject_other = validated_data.pop('subject_other', '').strip()
+        if subject_other:
+            validated_data['subject'], _ = Subject.objects.get_or_create(subject_code=subject_other)
+        return validated_data
+
+    def create(self, validated_data):
+        validated_data = self._resolve_catalog_fields(validated_data)
+        return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        validated_data = self._resolve_catalog_fields(validated_data)
+        return super().update(instance, validated_data)
+
+class ModuleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Module
+        fields = ('id', 'module_number', 'created_at', 'updated_at')
+        read_only_fields = ('id', 'created_at', 'updated_at')
+
+    def validate_module_number(self, value):
+        if not 1 <= value <= 5:
+            raise serializers.ValidationError('Module number must be between 1 and 5.')
         return value
 
 class SemesterSerializer(serializers.ModelSerializer):

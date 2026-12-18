@@ -5,6 +5,8 @@ export const searchNotes = (params) => api.get("/notes/search/", { params });
 export const getPopularNotes = () => api.get("/notes/popular/");
 export const getMostDownloadedNotes = () => api.get("/notes/most-downloaded/");
 export const getCatalog = () => api.get("/catalog/");
+export const getModules = () => api.get("/modules/");
+export const getModuleNotes = (moduleId) => api.get("/noteslist/", { params: { module: moduleId } });
 export const getDashboard = () => api.get("/dashboard/");
 export const getNote = (id) => api.get(`/notes/${id}/`);
 export const openNote = (id) => api.get(`/notes/${id}/open/`, { responseType: "blob" });

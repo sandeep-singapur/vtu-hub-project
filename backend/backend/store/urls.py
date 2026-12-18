@@ -32,6 +32,7 @@ urlpatterns = [
     path('notes/popular/',views.popular_notes,name='popular_notes'),
     path('notes/most-downloaded/',views.most_downloaded_notes,name='most_downloaded_notes'),
     path('catalog/', views.catalog, name='catalog'),
+    path('modules/', views.modules_list, name='modules-list'),
     path('dashboard/', views.student_dashboard, name='student-dashboard'),
 
 

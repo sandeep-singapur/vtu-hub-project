@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import NoteCard from "../components/Notecard";
-import { getCatalog, getNotes, searchNotes } from "../service/noteService";
+import { getCatalog, getNotes, getModules, getModuleNotes, searchNotes } from "../service/noteService";
 import { getErrorMessage } from "../service/api";
 
 function NotesFilters({ initial, catalog, availableNotes, onApply, onClear }) {
@@ -36,10 +36,10 @@ function NotesResults({ query, catalog, onClear }) {
     setLoading(true);
     setError("");
     const params = new URLSearchParams(query);
-    const values = { search: params.get("search") || "", semester: params.get("semester") || "", branch: params.get("branch") || "" };
+    const values = { search: params.get("search") || "", semester: params.get("semester") || "", branch: params.get("branch") || "", module: params.get("module") || "" };
     const load = async () => {
       try {
-        const response = values.search || values.semester || values.branch ? await searchNotes(values) : await getNotes();
+        const response = values.module ? await getModuleNotes(values.module) : values.search || values.semester || values.branch ? await searchNotes(values) : await getNotes();
         if (active) setNotes(Array.isArray(response.data) ? response.data : response.data.results || []);
       } catch (requestError) { if (active) setError(getErrorMessage(requestError, "Unable to load notes. Please try again.")); }
       finally { if (active) setLoading(false); }
@@ -56,9 +56,20 @@ export default function NotesList() {
   const query = searchParams.toString();
   const [catalog, setCatalog] = useState({ subjects: [], semesters: [], branches: [] });
   const [availableNotes, setAvailableNotes] = useState([]);
+  const selectedModule = searchParams.get("module") || "";
+  const [modules, setModules] = useState([]);
+  const [moduleLoading, setModuleLoading] = useState(false);
+  const [moduleError, setModuleError] = useState("");
   useEffect(() => {
     getCatalog().then(({ data }) => setCatalog(data)).catch(() => {});
     getNotes().then(({ data }) => setAvailableNotes(Array.isArray(data) ? data : [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setModuleLoading(true); setModuleError("");
+    getModules().then(({ data }) => { if (active) setModules(data); }).catch((error) => { if (active) setModuleError(getErrorMessage(error, "Unable to load modules.")); }).finally(() => { if (active) setModuleLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const apply = (values) => setSearchParams(Object.fromEntries(Object.entries(values).filter(([, value]) => value)));
@@ -71,6 +82,9 @@ export default function NotesList() {
       <span className="eyebrow">Find your next useful resource</span>
       <div className="section-heading"><div><h1 style={{fontSize:"clamp(32px,5vw,45px)",margin:"0 0 8px",letterSpacing:"-1.5px"}}>Explore notes</h1><p className="muted" style={{margin:0}}>Browse approved notes shared by students across VTU.</p></div></div>
       <NotesFilters initial={initial} catalog={catalog} availableNotes={availableNotes} onApply={apply} onClear={clear} />
+      <section className="subject-modules">
+        {moduleLoading ? <p className="muted">Loading modules…</p> : moduleError ? <div className="message error">{moduleError}</div> : modules.length ? <div className="field subject-picker"><label htmlFor="module-browse">Browse notes by module</label><select id="module-browse" className="filter-control" value={selectedModule} onChange={(event) => setSearchParams(event.target.value ? { module: event.target.value } : {})}><option value="">Choose a module</option>{modules.filter((module) => module.module_number >= 1 && module.module_number <= 5).map((module) => <option key={module.id} value={module.id}>Module {module.module_number}</option>)}</select></div> : <p className="empty-state">No modules have been added yet.</p>}
+      </section>
       <NotesResults query={query} catalog={catalog} onClear={clear} />
     </div></main>
   </>;

@@ -48,6 +48,24 @@ class Subject(models.Model):
         return self.subject_code
 
 
+class Module(models.Model):
+    module_number = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('module_number',)
+        constraints = [models.UniqueConstraint(fields=('module_number',), name='unique_module_number')]
+
+    def clean(self):
+        super().clean()
+        if not 1 <= self.module_number <= 5:
+            raise ValidationError({'module_number': 'Module number must be between 1 and 5.'})
+
+    def __str__(self):
+        return f"Module {self.module_number}"
+
+
 
 class Branch(models.Model):
     name = models.CharField(max_length=150)
@@ -72,6 +90,7 @@ class Notes(models.Model):
         on_delete=models.CASCADE,
         related_name='notes',
     )
+    module = models.ForeignKey('Module', on_delete=models.SET_NULL, related_name='notes', null=True, blank=True)
 
 
   

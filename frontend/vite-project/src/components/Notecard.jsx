@@ -11,6 +11,7 @@ export default function NoteCard({ note, catalog }) {
     <div className="note-card-top"><span className="file-badge">{fileType.slice(0,4)}</span>{note.status && <span className="status-pill">{note.status}</span>}</div>
     <h3>{note.title || "Study notes"}</h3>
     <span className="subject-line">{subject}</span>
+    {note.module_number && <span className="status-pill" style={{alignSelf:"flex-start",marginTop:8}}>Module {note.module_number}</span>}
     <p className="description">{note.description || "Student-shared notes for your next study session."}</p>
     <div className="note-meta"><span>Semester {semester}</span>{branch && <span>{branch}</span>}<span>{note.view_count ?? 0} views</span></div>
     {canOpen ? <Link className="button button-quiet" to={`/notes/${note.id}`}>View note <span aria-hidden="true">→</span></Link> : <span className="button button-plain" aria-disabled="true">Hidden until approved</span>}

@@ -1,9 +1,13 @@
 from django.contrib import admin
-from .models import userinfo,Semseter,Subject,Notes,Branch,NoteLike,NoteRating,NoteComment,NoteReport
+from .models import userinfo,Semseter,Subject,Module,Notes,Branch,NoteLike,NoteRating,NoteComment,NoteReport
 
 admin.site.register(userinfo)
 admin.site.register(Semseter)
 admin.site.register(Subject)
+@admin.register(Module)
+class ModuleAdmin(admin.ModelAdmin):
+    list_display = ('module_number',)
+    ordering = ('module_number',)
 admin.site.register(Branch)
 admin.site.register(NoteLike)
 admin.site.register(NoteRating)

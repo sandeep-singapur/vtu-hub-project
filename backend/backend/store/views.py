@@ -44,6 +44,7 @@ from .models import (
     Branch,
     Semseter, 
     Subject, 
+    Module,
     Notes, 
     NoteLike,
     NoteRating,
@@ -57,6 +58,7 @@ from .serializers import (
     NoteSerializer,
     SemesterSerializer,
     SubjectSerializer,
+    ModuleSerializer,
     NoteLikeSerializer,
     NoteRatingSerializer,
     NoteCommentSerializer,
@@ -343,8 +345,10 @@ def google_login(request):
 
 @api_view(['GET'])
 def Notelist(request):
-    
-    notes = Notes.objects.filter(status='approved').order_by('-uploaded_at')
+    notes = Notes.objects.filter(status='approved').select_related('module').order_by('-uploaded_at')
+    module_id = request.GET.get('module')
+    if module_id:
+        notes = notes.filter(module_id=module_id)
     serializer = NoteSerializer(notes,many=True)
     return Response(serializer.data)
 
@@ -449,6 +453,13 @@ def UploadNotes(request):
         return Response(serializer.data,status=status.HTTP_201_CREATED)
     
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def modules_list(request):
+    modules = Module.objects.order_by('module_number')
+    return Response(ModuleSerializer(modules, many=True).data)
 
 
 
