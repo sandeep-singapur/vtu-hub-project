@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
+import Seo from "../components/Seo";
 import { getErrorMessage } from "../service/api";
 import { downloadNote, getCatalog, getNote, openNote } from "../service/noteService";
 
@@ -50,7 +51,10 @@ export default function NoteDetails() {
   const semester = catalog?.semesters?.find((item) => item.id === note?.semseter)?.number;
   const branch = catalog?.branches?.find((item) => item.id === note?.branch_name)?.name;
 
-  return <><Navbar /><main className="detail-layout"><div className="page-wrap">
+  const pageTitle = note ? `${note.title} | VTU Hub` : "VTU Study Notes | VTU Hub";
+  const pageDescription = note?.description || `View ${note?.title || "approved study notes"} shared on VTU Hub.`;
+
+  return <><Seo title={pageTitle} description={pageDescription} path={`/notes/${id}`} noindex={Boolean(error)} /><Navbar /><main className="detail-layout"><div className="page-wrap">
     <Link to="/notes" className="muted" style={{fontSize:13}}>← Back to notes</Link>
     {loading ? <div className="empty-state" style={{marginTop:20}}>Opening note…</div> : error ? <div className="message error" style={{marginTop:20}}>{error}</div> : <div className="detail-grid" style={{marginTop:22}}>
       <section>{isPdf ? (previewUrl ? <iframe className="pdf-frame" title={`Preview: ${note.title}`} src={previewUrl} /> : <div className="empty-state">Loading PDF preview…</div>) : <div className="empty-state" style={{minHeight:280,display:"grid",placeContent:"center"}}><div><span className="file-badge" style={{margin:"0 auto 15px"}}>{note.file?.split(".").pop()?.toUpperCase()}</span><h2 style={{fontSize:20,color:"#e2e8f0"}}>Preview isn’t available for this file</h2><p>Download the document to view it on your device.</p></div></div>}</section>

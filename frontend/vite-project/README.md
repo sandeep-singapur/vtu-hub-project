@@ -11,6 +11,17 @@ This app uses Google Identity Services in popup mode: the browser callback sends
 
 For production, use HTTPS and configure the production frontend origin in Google Cloud Console and in Django’s `CORS_ALLOWED_ORIGINS`.
 
+## Vercel production environment
+
+In Vercel, open **Project Settings → Environment Variables** and add these for Production, then redeploy:
+
+| Key | Value |
+| --- | --- |
+| `VITE_API_BASE_URL` | `https://vtu-hub-project.onrender.com/api` |
+| `VITE_GOOGLE_CLIENT_ID` | The same Google Web Client ID configured as `GOOGLE_CLIENT_ID` on Render |
+
+Vite embeds these values when it builds the frontend. Production API requests are pinned to the Render API; local development uses `/api` through the Vite proxy.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

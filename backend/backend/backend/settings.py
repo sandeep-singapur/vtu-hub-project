@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,8 +22,22 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-development-only-key')
+DEBUG = os.environ.get('DEBUG', 'False' if os.environ.get('RENDER') else 'True').strip().lower() in ('true', '1', 'yes', 'on')
+if not DEBUG and (not os.environ.get('DJANGO_SECRET_KEY') or SECRET_KEY.startswith('django-insecure-')):
+    raise ImproperlyConfigured('Set DJANGO_SECRET_KEY to a strong secret in production.')
 
-ALLOWED_HOSTS = ['*']
+default_hosts = 'localhost,127.0.0.1' if DEBUG else ''
+ALLOWED_HOSTS = [host.strip() for host in os.environ.get('ALLOWED_HOSTS', default_hosts).split(',') if host.strip()]
+if not DEBUG:
+    ALLOWED_HOSTS = [host for host in ALLOWED_HOSTS if host.lower() not in ('localhost', '127.0.0.1', '[::1]', '::1')]
+render_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+if render_hostname and render_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_hostname)
+# Keep the known Render deployment host allowed even when the Render-provided
+# hostname variable is unavailable (for example, during local config checks).
+render_production_hostname = 'vtu-hub-project.onrender.com'
+if render_production_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_production_hostname)
 
 
 # Application definition
@@ -37,14 +53,12 @@ INSTALLED_APPS = [
     'rest_framework',
     'store',
 ]
-STATIC_URL = 'static/'
-
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-DEBUG = True
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware', 
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -73,10 +87,16 @@ TEMPLATES = [
 WSGI_APPLICATION = 'backend.wsgi.application'
 
 
-# Database
-# https://docs.djangoproject.com/en/6.1/ref/settings/#databases
-
-if all(os.environ.get(name) for name in ('DB_NAME', 'DB_USER', 'DB_PASSWORD')):
+# Database: Render's DATABASE_URL takes precedence, then explicit PostgreSQL
+# variables, and finally SQLite for local development.
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+if DATABASE_URL:
+    DATABASES = {'default': dj_database_url.parse(
+        DATABASE_URL,
+        conn_max_age=600,
+        ssl_require=not DEBUG,
+    )}
+elif os.environ.get('DB_NAME') and os.environ.get('DB_USER') and 'DB_PASSWORD' in os.environ:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
@@ -88,12 +108,15 @@ if all(os.environ.get(name) for name in ('DB_NAME', 'DB_USER', 'DB_PASSWORD')):
         }
     }
 else:
+    if not DEBUG:
+        raise ImproperlyConfigured('Set DATABASE_URL or DB_NAME, DB_USER, and DB_PASSWORD when DEBUG is disabled.')
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
             'NAME': BASE_DIR / 'db.sqlite3',
         }
     }
+
 
 
 # Password validation
@@ -127,16 +150,26 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/6.1/howto/static-files/
+# Static files are collected during the Render build and served by WhiteNoise.
+STATIC_URL = '/static/'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}
 
-STATIC_URL = 'static/'
+# Render terminates TLS at its proxy and forwards the original scheme.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = not DEBUG
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_HSTS_SECONDS = 31536000 if not DEBUG else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-import os
-
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
@@ -166,17 +199,41 @@ SIMPLE_JWT = {
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
 CORS_ALLOW_CREDENTIALS = True
+CORS_LOCAL_ORIGINS = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+]
+CORS_ENV_DEFAULT = ','.join(CORS_LOCAL_ORIGINS) if DEBUG else ''
 CORS_ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
-        'CORS_ALLOWED_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173'
+        'CORS_ALLOWED_ORIGINS', CORS_ENV_DEFAULT
     ).split(',')
     if origin.strip()
 ]
-CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
+# These are the supported local frontend origins in both local and Render
+# deployments. Keep this list finite; credentials remain enabled for the
+# existing JWT/session flows.
+for local_origin in CORS_LOCAL_ORIGINS:
+    if local_origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(local_origin)
+VERCEL_FRONTEND_ORIGIN = 'https://vtuhub-project.vercel.app'
+VERCEL_DEPLOYMENT_ORIGIN = 'https://vtuhub-project-b7b7jz43s-ssandeepsingapur-6770.vercel.app'
+for production_origin in (VERCEL_FRONTEND_ORIGIN, VERCEL_DEPLOYMENT_ORIGIN):
+    if production_origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(production_origin)
+CSRF_TRUSTED_ORIGINS = list(CORS_ALLOWED_ORIGINS)
+if render_hostname:
+    render_origin = f'https://{render_hostname}'
+    if render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(render_origin)
 
 # Google Identity Services ID tokens are verified against this public client ID.
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', str(BASE_DIR / 'media')))
+if not MEDIA_ROOT.is_absolute():
+    MEDIA_ROOT = (BASE_DIR / MEDIA_ROOT).resolve()

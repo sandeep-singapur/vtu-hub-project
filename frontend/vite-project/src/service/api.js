@@ -1,6 +1,11 @@
 import axios from "axios";
 
-const baseURL = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
+const productionApi = "https://vtu-hub-project.onrender.com/api";
+let configuredBaseURL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? productionApi : "/api");
+if (import.meta.env.PROD && configuredBaseURL.replace(/\/+$/, "") !== productionApi) {
+  configuredBaseURL = productionApi;
+}
+const baseURL = configuredBaseURL.replace(/\/+$/, "");
 
 const api = axios.create({ baseURL });
 
