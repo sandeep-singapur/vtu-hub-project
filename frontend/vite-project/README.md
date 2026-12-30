@@ -17,7 +17,7 @@ In Vercel, open **Project Settings → Environment Variables** and add these for
 
 | Key | Value |
 | --- | --- |
-| `VITE_API_BASE_URL` | `https://vtu-hub-project.onrender.com/api` |
+| `VITE_API_BASE_URL` | `https://vtuhub-backend.onrender.com/api` |
 | `VITE_GOOGLE_CLIENT_ID` | The same Google Web Client ID configured as `GOOGLE_CLIENT_ID` on Render |
 
 Vite embeds these values when it builds the frontend. Production API requests are pinned to the Render API; local development uses `/api` through the Vite proxy.
