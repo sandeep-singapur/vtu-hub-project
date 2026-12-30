@@ -138,6 +138,30 @@ class NotesApiWorkflowTests(TestCase):
         self.assertEqual(duplicate.status_code, 400)
         self.assertFalse(PendingRegistration.objects.filter(email='duplicate@gmail.com').exists())
 
+    @override_settings(
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+        EMAIL_HOST='smtp.gmail.com',
+        EMAIL_HOST_USER='noreply@gmail.com',
+        EMAIL_HOST_PASSWORD='test-app-password',
+        DEFAULT_FROM_EMAIL='noreply@gmail.com',
+    )
+    def test_expired_pending_registration_does_not_block_username_reuse(self):
+        self.create_pending_registration(
+            username='reusable-student',
+            email='old-registration@gmail.com',
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+
+        response = self.client.post('/api/create/', {
+            'username': 'reusable-student',
+            'email': 'new-registration@gmail.com',
+            'password': 'LongEnough!567',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(PendingRegistration.objects.filter(email='old-registration@gmail.com').exists())
+        self.assertTrue(PendingRegistration.objects.filter(email='new-registration@gmail.com').exists())
+
     @override_settings(EMAIL_HOST='smtp.gmail.com', EMAIL_HOST_USER='noreply@gmail.com', EMAIL_HOST_PASSWORD='test-app-password')
     def test_missing_smtp_configuration_returns_safe_503(self):
         with override_settings(EMAIL_HOST_PASSWORD=''):

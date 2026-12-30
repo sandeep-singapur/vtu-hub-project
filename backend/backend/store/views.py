@@ -137,6 +137,7 @@ def create_info(request):
     values = serializer.validated_data
     email = values['email']
     now = timezone.now()
+    PendingRegistration.objects.filter(otp_expires_at__lte=now).delete()
     pending = PendingRegistration.objects.filter(email=email).first()
     username_claim = PendingRegistration.objects.filter(username__iexact=values['username']).exclude(email=email).first()
     if username_claim:
