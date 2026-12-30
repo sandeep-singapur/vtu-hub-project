@@ -35,7 +35,7 @@ if render_hostname and render_hostname not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(render_hostname)
 # Keep the known Render deployment host allowed even when the Render-provided
 # hostname variable is unavailable (for example, during local config checks).
-render_production_hostname = 'vtu-hub-project.onrender.com'
+render_production_hostname = 'vtuhub-backend.onrender.com'
 if render_production_hostname not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(render_production_hostname)
 

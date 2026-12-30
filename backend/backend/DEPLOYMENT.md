@@ -23,7 +23,7 @@ The Blueprint uses `backend/backend/` as the service root, installs `requirement
 
 ## Vercel frontend settings
 
-Connect the same GitHub repository and set the Vercel project Root Directory to `frontend/vite-project`. Select the Vite framework preset, use `npm run build` as the build command, and `dist` as the output directory. The frontend's `vercel.json` also declares the build command, output directory, and SPA route rewrite. Set `VITE_API_BASE_URL=https://vtu-hub-project.onrender.com/api` in the Vercel Production environment and redeploy.
+Connect the same GitHub repository and set the Vercel project Root Directory to `frontend/vite-project`. Select the Vite framework preset, use `npm run build` as the build command, and `dist` as the output directory. The frontend's `vercel.json` also declares the build command, output directory, and SPA route rewrite. Set `VITE_API_BASE_URL=https://vtuhub-backend.onrender.com/api` in the Vercel Production environment and redeploy.
 
 The backend also supports SQLite when `DATABASE_URL` and the explicit PostgreSQL variables are absent. For local development, copy `.env.example` to `.env` and leave `DEBUG=True`.
 
