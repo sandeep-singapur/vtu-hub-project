@@ -71,7 +71,13 @@ class NotesApiWorkflowTests(TestCase):
         return response.data
 
     def test_registration_and_jwt_login(self):
-        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', EMAIL_HOST_USER='noreply@gmail.com', DEFAULT_FROM_EMAIL='noreply@gmail.com'):
+        with override_settings(
+            EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+            EMAIL_HOST='smtp.gmail.com',
+            EMAIL_HOST_USER='noreply@gmail.com',
+            EMAIL_HOST_PASSWORD='test-app-password',
+            DEFAULT_FROM_EMAIL='noreply@gmail.com',
+        ):
             response = self.client.post('/api/create/', {
                 'username': 'new-student', 'email': 'new@gmail.com', 'password': 'LongEnough!567'
             }, format='json')

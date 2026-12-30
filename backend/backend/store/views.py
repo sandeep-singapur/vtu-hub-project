@@ -249,6 +249,7 @@ def resend_registration_otp(request):
     return Response({'detail': 'Verification code sent. Check your inbox.'}, status=status.HTTP_200_OK)
 
 @api_view(['POST'])
+@permission_classes([AllowAny])
 def login_info(request):
     serializer = LoginSerializer(data = request.data)
 

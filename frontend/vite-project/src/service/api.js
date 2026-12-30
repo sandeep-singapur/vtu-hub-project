@@ -2,9 +2,7 @@ import axios from "axios";
 
 const productionApi = "https://vtuhub-backend.onrender.com/api";
 const configuredBaseURL = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, "");
-const baseURL = import.meta.env.PROD
-    ? (configuredBaseURL === productionApi ? configuredBaseURL : productionApi)
-    : (configuredBaseURL || "/api");
+const baseURL = configuredBaseURL || (import.meta.env.PROD ? productionApi : "/api");
 
 const api = axios.create({ baseURL });
 
@@ -19,7 +17,8 @@ api.interceptors.response.use(
     (response) => response,
     async (error) => {
         const request = error.config;
-        if (error.response?.status !== 401 || !request || request._retried || request.url?.includes("/refresh/")) {
+        const isAuthRequest = /\/(token|login|google-login|create|register\/|refresh)\//.test(request?.url || "");
+        if (error.response?.status !== 401 || !request || request._retried || isAuthRequest) {
             return Promise.reject(error);
         }
 
