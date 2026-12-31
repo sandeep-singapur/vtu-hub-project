@@ -4,11 +4,11 @@ import uuid
 import secrets
 from datetime import timedelta
 
+import requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.hashers import check_password
-from django.core.mail import send_mail
 from django.utils import timezone
 from django.db import IntegrityError, transaction
 from rest_framework import status
@@ -72,6 +72,9 @@ logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
+RESEND_EMAILS_URL = 'https://api.resend.com/emails'
+RESEND_TIMEOUT_SECONDS = 10
+
 
 class RegistrationOtpSendThrottle(SimpleRateThrottle):
     scope = 'otp_send'
@@ -86,6 +89,44 @@ class GoogleAuthUnavailable(Exception):
 
 class InvalidGoogleCredential(Exception):
     pass
+
+
+class ResendEmailDeliveryError(Exception):
+    def __init__(self, reason):
+        self.reason = reason
+        super().__init__(reason)
+
+
+def send_registration_otp_email(email, otp):
+    api_key = settings.RESEND_API_KEY
+    sender = settings.DEFAULT_FROM_EMAIL
+    if not api_key or not sender:
+        raise ResendEmailDeliveryError('not_configured')
+
+    text = f'Your VTUHub verification code is {otp}. It expires in 5 minutes.'
+    try:
+        response = requests.post(
+            RESEND_EMAILS_URL,
+            headers={
+                'Authorization': f'Bearer {api_key}',
+                'Content-Type': 'application/json',
+            },
+            json={
+                'from': sender,
+                'to': [email],
+                'subject': 'Your VTUHub verification code',
+                'text': text,
+                'html': f'<p>Your VTUHub verification code is <strong>{otp}</strong>. It expires in 5 minutes.</p>',
+            },
+            timeout=RESEND_TIMEOUT_SECONDS,
+        )
+    except requests.exceptions.Timeout:
+        raise ResendEmailDeliveryError('timeout') from None
+    except requests.exceptions.RequestException:
+        raise ResendEmailDeliveryError('request_failed') from None
+
+    if not 200 <= response.status_code < 300:
+        raise ResendEmailDeliveryError('rejected')
 
 
 def verify_google_id_token(credential, client_id):
@@ -128,9 +169,9 @@ def create_info(request):
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    if not all((settings.EMAIL_HOST, settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)):
+    if not all((settings.RESEND_API_KEY, settings.DEFAULT_FROM_EMAIL)):
         return Response(
-            {'detail': 'Email delivery is not configured. Set the backend SMTP host, username, and password.'},
+            {'detail': 'Email delivery is not configured. Set RESEND_API_KEY and DEFAULT_FROM_EMAIL on the backend.'},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
@@ -165,16 +206,11 @@ def create_info(request):
             resend_available_at=now + timedelta(seconds=60),
         )
     try:
-        send_mail(
-            'Your VTUHub verification code',
-            f'Your VTUHub verification code is {otp}. It expires in 5 minutes.',
-            settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER,
-            [email], fail_silently=False,
-        )
-    except Exception:
-        logger.exception('Failed to send registration verification email')
+        send_registration_otp_email(email, otp)
+    except ResendEmailDeliveryError as error:
+        logger.warning('Resend did not accept registration verification email (%s)', error.reason)
         pending.delete()
-        return Response({'detail': 'Could not send the verification email. Check the Gmail App Password and SMTP connection, then try again.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({'detail': 'Could not send the verification email. Please try again later.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     return Response({'detail': 'Verification code sent. Check your inbox.'}, status=status.HTTP_200_OK)
 
 
@@ -227,9 +263,9 @@ def resend_registration_otp(request):
     # Keep the response indistinguishable for unknown addresses.
     if pending is None:
         return Response({'detail': 'If a registration is pending, a new code will be sent when allowed.'}, status=status.HTTP_200_OK)
-    if not all((settings.EMAIL_HOST, settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)):
+    if not all((settings.RESEND_API_KEY, settings.DEFAULT_FROM_EMAIL)):
         return Response(
-            {'detail': 'Email delivery is not configured. Set the backend SMTP host, username, and password.'},
+            {'detail': 'Email delivery is not configured. Set RESEND_API_KEY and DEFAULT_FROM_EMAIL on the backend.'},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
     now = timezone.now()
@@ -237,12 +273,12 @@ def resend_registration_otp(request):
         wait = max(1, int((pending.resend_available_at - now).total_seconds()))
         return Response({'detail': 'Please wait before requesting another code.', 'retry_after': wait}, status=status.HTTP_429_TOO_MANY_REQUESTS)
     otp = f"{secrets.randbelow(1_000_000):06d}"
-    pending.otp_hash = make_password(otp)
     try:
-        send_mail('Your VTUHub verification code', f'Your VTUHub verification code is {otp}. It expires in 5 minutes.', settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER, [email], fail_silently=False)
-    except Exception:
-        logger.exception('Failed to resend registration verification email')
-        return Response({'detail': 'Could not send the verification email. Check the Gmail App Password and SMTP connection, then try again.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        send_registration_otp_email(email, otp)
+    except ResendEmailDeliveryError as error:
+        logger.warning('Resend did not accept registration verification email (%s)', error.reason)
+        return Response({'detail': 'Could not send the verification email. Please try again later.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    pending.otp_hash = make_password(otp)
     pending.otp_expires_at = now + timedelta(minutes=5)
     pending.resend_available_at = now + timedelta(seconds=60)
     pending.attempts = 0
@@ -275,9 +311,9 @@ def login_info(request):
 @permission_classes([AllowAny])
 def google_login(request):
     """Verify a Google ID token and issue the app's regular SimpleJWT pair."""
-    client_id = getattr(settings, 'GOOGLE_CLIENT_ID', '')
+    client_id = getattr(settings, 'GOOGLE_CLIENT_ID', '').strip()
     credential = request.data.get('credential')
-    if not client_id:
+    if not client_id or client_id.lower().startswith('your-'):
         return Response(
             {'detail': 'Google sign-in is not configured on the server.'},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,

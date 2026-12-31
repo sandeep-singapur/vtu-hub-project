@@ -35,7 +35,7 @@ export default function Register() {
       sessionStorage.setItem("registrationEmail", email);
       sessionStorage.setItem("registrationResendAt", String(Date.now() + 60_000));
       navigate("/verify-registration", { state: { email } });
-    } catch (requestError) { setError(getErrorMessage(requestError, "Could not send a verification code. Please try again.")); }
+    } catch (requestError) { setError(getErrorMessage(requestError, "Registration could not be confirmed. Check your email for a verification code before retrying.")); }
     finally { setLoading(false); }
   };
 

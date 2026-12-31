@@ -168,24 +168,9 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
-EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
-EMAIL_USE_SSL = os.environ.get(
-    'EMAIL_USE_SSL', str(EMAIL_PORT == 465)
-).lower() in ('true', '1', 'yes', 'on')
-# Django rejects a connection that enables both SSL and STARTTLS. Port 465
-# uses implicit SSL; other SMTP ports use STARTTLS unless explicitly disabled.
-EMAIL_USE_TLS = (
-    not EMAIL_USE_SSL
-    and os.environ.get('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes', 'on')
-)
-EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '30'))
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
-DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
+# Registration OTP delivery uses Resend's HTTPS API rather than SMTP.
+RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '').strip()
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', '').strip()
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES':['rest_framework_simplejwt.authentication.JWTAuthentication',],
@@ -221,7 +206,14 @@ for local_origin in CORS_LOCAL_ORIGINS:
         CORS_ALLOWED_ORIGINS.append(local_origin)
 VERCEL_FRONTEND_ORIGIN = 'https://vtuhub-project.vercel.app'
 VERCEL_DEPLOYMENT_ORIGIN = 'https://vtuhub-project-b7b7jz43s-ssandeepsingapur-6770.vercel.app'
-for production_origin in (VERCEL_FRONTEND_ORIGIN, VERCEL_DEPLOYMENT_ORIGIN):
+VERCEL_CUSTOM_FRONTEND_ORIGIN = 'https://vtu-hub-project-frontend.vercel.app'
+VERCEL_PREVIEW_FRONTEND_ORIGIN = 'https://vtu-hub-project-frontend-git-sande-8878a7-ssandeepsingapur-6770.vercel.app'
+for production_origin in (
+    VERCEL_FRONTEND_ORIGIN,
+    VERCEL_DEPLOYMENT_ORIGIN,
+    VERCEL_CUSTOM_FRONTEND_ORIGIN,
+    VERCEL_PREVIEW_FRONTEND_ORIGIN,
+):
     if production_origin not in CORS_ALLOWED_ORIGINS:
         CORS_ALLOWED_ORIGINS.append(production_origin)
 CSRF_TRUSTED_ORIGINS = list(CORS_ALLOWED_ORIGINS)
@@ -231,7 +223,7 @@ if render_hostname:
         CSRF_TRUSTED_ORIGINS.append(render_origin)
 
 # Google Identity Services ID tokens are verified against this public client ID.
-GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '').strip()
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', str(BASE_DIR / 'media')))

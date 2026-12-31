@@ -44,7 +44,7 @@ api.interceptors.response.use(
 
 export const getErrorMessage = (error, fallback = "Something went wrong. Please try again.") => {
     const data = error?.response?.data;
-    if (typeof data === "string") return data;
+    if (typeof data === "string") return data.trimStart().startsWith("<") ? fallback : data;
     if (data?.detail) return data.detail;
     if (data && typeof data === "object") {
         return Object.entries(data)
