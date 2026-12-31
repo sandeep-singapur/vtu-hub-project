@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.hashers import check_password
-from django.core.mail import send_mail
+from .email_delivery import EmailDeliveryError, email_delivery_configured, deliver_message
 from django.utils import timezone
 from django.db import IntegrityError, transaction
 from rest_framework import status
@@ -123,14 +123,15 @@ def show_info(request):
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @throttle_classes([RegistrationOtpSendThrottle])
+@transaction.atomic
 def create_info(request):
     serializer = RegistrationOtpRequestSerializer(data=request.data)
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    if not all((settings.EMAIL_HOST, settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)):
+    if not email_delivery_configured():
         return Response(
-            {'detail': 'Email delivery is not configured. Set the backend SMTP host, username, and password.'},
+            {'detail': 'Email delivery is not configured. Please contact the administrator.'},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
@@ -164,16 +165,15 @@ def create_info(request):
             resend_available_at=now + timedelta(seconds=60),
         )
     try:
-        send_mail(
+        deliver_message(
             'Your VTUHub verification code',
             f'Your VTUHub verification code is {otp}. It expires in 5 minutes.',
-            settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER,
-            [email], fail_silently=False,
+            [email],
         )
-    except Exception:
-        logger.exception('Failed to send registration verification email')
-        pending.delete()
-        return Response({'detail': 'Could not send the verification email. Check the Gmail App Password and SMTP connection, then try again.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    except EmailDeliveryError as exc:
+        logger.error('Registration email delivery failed: %s', exc)
+        transaction.set_rollback(True)
+        return Response({'detail': 'Could not send the verification email. Please try again later.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     return Response({'detail': 'Verification code sent. Check your inbox.'}, status=status.HTTP_200_OK)
 
 
@@ -226,9 +226,9 @@ def resend_registration_otp(request):
     # Keep the response indistinguishable for unknown addresses.
     if pending is None:
         return Response({'detail': 'If a registration is pending, a new code will be sent when allowed.'}, status=status.HTTP_200_OK)
-    if not all((settings.EMAIL_HOST, settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)):
+    if not email_delivery_configured():
         return Response(
-            {'detail': 'Email delivery is not configured. Set the backend SMTP host, username, and password.'},
+            {'detail': 'Email delivery is not configured. Please contact the administrator.'},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
     now = timezone.now()
@@ -238,10 +238,10 @@ def resend_registration_otp(request):
     otp = f"{secrets.randbelow(1_000_000):06d}"
     pending.otp_hash = make_password(otp)
     try:
-        send_mail('Your VTUHub verification code', f'Your VTUHub verification code is {otp}. It expires in 5 minutes.', settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER, [email], fail_silently=False)
-    except Exception:
-        logger.exception('Failed to resend registration verification email')
-        return Response({'detail': 'Could not send the verification email. Check the Gmail App Password and SMTP connection, then try again.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        deliver_message('Your VTUHub verification code', f'Your VTUHub verification code is {otp}. It expires in 5 minutes.', [email])
+    except EmailDeliveryError as exc:
+        logger.error('Registration email redelivery failed: %s', exc)
+        return Response({'detail': 'Could not send the verification email. Please try again later.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     pending.otp_expires_at = now + timedelta(minutes=5)
     pending.resend_available_at = now + timedelta(seconds=60)
     pending.attempts = 0

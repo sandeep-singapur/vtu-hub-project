@@ -11,19 +11,20 @@ The Blueprint uses `backend/backend/` as the service root, installs `requirement
 - `DATABASE_URL`: Render PostgreSQL internal URL. This takes precedence over `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`.
 - `CORS_ALLOWED_ORIGINS`: comma-separated frontend origins, without trailing slashes. For this deployment use `https://vtuhub-project-b7b7jz43s-ssandeepsingapur-6770.vercel.app,https://vtuhub-project.vercel.app`.
 - `CSRF_TRUSTED_ORIGINS`: derived from `CORS_ALLOWED_ORIGINS` and the Render hostname by Django settings; no separate environment variable is needed.
-- `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD`: Gmail address and Google App Password. `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, and `EMAIL_USE_SSL` default to Gmail SMTP with STARTTLS on port 587.
-- `DEFAULT_FROM_EMAIL`: sender address; defaults to `EMAIL_HOST_USER`.
+- `EMAIL_DELIVERY_PROVIDER=resend`: use the Resend HTTPS API.
+- `RESEND_API_KEY`: Resend API key, stored only on the backend.
+- `DEFAULT_FROM_EMAIL`: sender address on your verified Resend domain, for example `VTUHub <mail@example.com>`.
 - `GOOGLE_CLIENT_ID`: Google Identity Services client ID used by the backend token verifier. Set the same client ID in the frontend's `VITE_GOOGLE_CLIENT_ID`.
 - `ALLOWED_HOSTS`: optional comma-separated custom hostnames. Render's `RENDER_EXTERNAL_HOSTNAME` is included automatically.
 - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`: optional explicit PostgreSQL settings used only when `DATABASE_URL` is absent.
-- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, and `EMAIL_TIMEOUT`: optional SMTP settings; defaults are Gmail, port 587, STARTTLS, and a 30-second timeout.
+- For local development, `EMAIL_DELIVERY_PROVIDER=django` uses Django email. For automated local tests, set `EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend` and `DEFAULT_FROM_EMAIL=local@example.com` to keep messages in test memory.
 - `MEDIA_ROOT`: upload directory. The Blueprint sets this to `/var/data`, mounted on its persistent disk.
 - `RENDER_EXTERNAL_HOSTNAME`: provided by Render and added to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` automatically.
 - `RENDER`: provided by Render; when `DEBUG` is unset, its presence makes the backend default to production mode.
 
 ## Vercel frontend settings
 
-Connect the same GitHub repository and set the Vercel project Root Directory to `frontend/vite-project`. Select the Vite framework preset, use `npm run build` as the build command, and `dist` as the output directory. The frontend's `vercel.json` also declares the build command, output directory, and SPA route rewrite. Set `VITE_API_BASE_URL=https://vtu-hub-project.onrender.com/api` in the Vercel Production environment and redeploy.
+Connect the same GitHub repository and set the Vercel project Root Directory to `frontend/vite-project`. Select the Vite framework preset, use `npm run build` as the build command, and `dist` as the output directory. The frontend's `vercel.json` also declares the build command, output directory, and SPA route rewrite. Set `VITE_API_BASE_URL` to the actual Render service URL followed by `/api` in the Vercel Production environment. The frontend rebuilds with this value on deployment.
 
 The backend also supports SQLite when `DATABASE_URL` and the explicit PostgreSQL variables are absent. For local development, copy `.env.example` to `.env` and leave `DEBUG=True`.
 
@@ -41,7 +42,7 @@ The configured `preDeployCommand` runs `python manage.py migrate` for each relea
 
 WhiteNoise serves Django static assets collected into `staticfiles/`. User-uploaded notes are stored on the Blueprint's persistent disk at `/var/data`.
 
-The Blueprint uses a paid Render service because the free web plan cannot attach persistent disks or run pre-deploy commands, and Render blocks outbound SMTP ports 25, 465, and 587 from free web services. Free Postgres databases also expire after 30 days. Use a paid Render Postgres database and paid web service for a production deployment; free plans are suitable for previews.
+The Blueprint includes a persistent disk and a pre-deploy migration command. Review Render plan availability before applying it. Free Postgres databases also expire after 30 days. Use a paid Render Postgres database and paid web service for a production deployment; free plans are suitable for previews.
 
 ## Local production checks
 
@@ -53,3 +54,9 @@ python manage.py collectstatic --no-input
 ```
 
 The deploy check may report host-specific items until production hostnames and origins are set in the environment.
+
+## Resend setup
+
+Add and verify your sending domain in Resend using the DNS records shown in its dashboard. Create an API key with sending permission. Set the three Resend delivery variables above in the Render backend environment. Redeploy after approval, then submit a test registration and check the Resend dashboard for delivery status. API acceptance does not guarantee inbox delivery.
+
+For initial testing, Resend allows `onboarding@resend.dev` with the account owner’s email as recipient. Use a verified domain for other recipients.

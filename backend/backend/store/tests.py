@@ -16,6 +16,7 @@ from .models import Branch, Notes, PendingRegistration, Semseter, Subject, useri
 from .views import InvalidGoogleCredential
 
 
+@override_settings(EMAIL_DELIVERY_PROVIDER='django', EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend')
 class NotesApiWorkflowTests(TestCase):
     @classmethod
     def setUpClass(cls):
@@ -90,9 +91,10 @@ class NotesApiWorkflowTests(TestCase):
         self.assertIn('access', login.data)
         self.assertIn('refresh', login.data)
 
+    @override_settings(EMAIL_HOST='smtp.gmail.com', EMAIL_HOST_USER='noreply@gmail.com', EMAIL_HOST_PASSWORD='test-app-password')
     def test_registration_email_failure_is_logged(self):
         with patch(
-            'store.views.send_mail',
+            'store.email_delivery.send_mail',
             side_effect=smtplib.SMTPServerDisconnected('connection unexpectedly closed'),
         ):
             with self.assertLogs('store.views', level='ERROR') as captured:
@@ -103,7 +105,7 @@ class NotesApiWorkflowTests(TestCase):
                 }, format='json')
 
         self.assertEqual(response.status_code, 503)
-        self.assertIn('SMTPServerDisconnected', captured.output[0])
+        self.assertIn('Registration email delivery failed', captured.output[0])
         self.assertNotIn('connection unexpectedly closed', response.data['detail'])
         self.assertFalse(PendingRegistration.objects.filter(email='smtp-failure@gmail.com').exists())
 
@@ -208,7 +210,7 @@ class NotesApiWorkflowTests(TestCase):
             username='resend-failure-student', email='resend-failure@gmail.com',
             resend_at=timezone.now() - timedelta(seconds=1),
         )
-        with patch('store.views.send_mail', side_effect=smtplib.SMTPServerDisconnected('connection unexpectedly closed')):
+        with patch('store.email_delivery.send_mail', side_effect=smtplib.SMTPServerDisconnected('connection unexpectedly closed')):
             with self.assertLogs('store.views', level='ERROR'):
                 response = self.client.post('/api/register/resend-otp/', {'email': pending.email}, format='json')
 
