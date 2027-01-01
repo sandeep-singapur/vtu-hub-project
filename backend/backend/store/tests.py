@@ -1,16 +1,15 @@
-import smtplib
 import tempfile
 from datetime import timedelta
 
+import requests
 from django.contrib.auth.models import User
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.test import override_settings
-from django.core import mail
 from django.utils import timezone
 from rest_framework.test import APIClient
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from .models import Branch, Notes, PendingRegistration, Semseter, Subject, userinfo
 from .views import InvalidGoogleCredential
@@ -71,14 +70,24 @@ class NotesApiWorkflowTests(TestCase):
         return response.data
 
     def test_registration_and_jwt_login(self):
-        with override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', EMAIL_HOST_USER='noreply@gmail.com', DEFAULT_FROM_EMAIL='noreply@gmail.com'):
+        with override_settings(
+            RESEND_API_KEY='re_test_key',
+            DEFAULT_FROM_EMAIL='VTUHub <noreply@example.test>',
+        ), patch('store.views.requests.post', return_value=Mock(status_code=200)) as resend_post:
             response = self.client.post('/api/create/', {
                 'username': 'new-student', 'email': 'new@gmail.com', 'password': 'LongEnough!567'
             }, format='json')
             self.assertEqual(response.status_code, 200, response.data)
             self.assertFalse(User.objects.filter(username='new-student').exists())
-            self.assertEqual(len(mail.outbox), 1)
-            otp = mail.outbox[0].body.split('is ')[1].split('.')[0]
+            resend_post.assert_called_once()
+            request_kwargs = resend_post.call_args.kwargs
+            self.assertEqual(request_kwargs['timeout'], 10)
+            self.assertEqual(request_kwargs['headers']['Authorization'], 'Bearer re_test_key')
+            self.assertEqual(request_kwargs['json']['from'], 'VTUHub <noreply@example.test>')
+            self.assertEqual(request_kwargs['json']['to'], ['new@gmail.com'])
+            self.assertIn('text', request_kwargs['json'])
+            self.assertIn('html', request_kwargs['json'])
+            otp = request_kwargs['json']['text'].split('is ')[1].split('.')[0]
             verified = self.client.post('/api/register/verify-otp/', {
                 'email': 'new@gmail.com', 'otp': otp
             }, format='json')
@@ -90,22 +99,50 @@ class NotesApiWorkflowTests(TestCase):
         self.assertIn('access', login.data)
         self.assertIn('refresh', login.data)
 
-    def test_registration_email_failure_is_logged(self):
-        with patch(
-            'store.views.send_mail',
-            side_effect=smtplib.SMTPServerDisconnected('connection unexpectedly closed'),
-        ):
-            with self.assertLogs('store.views', level='ERROR') as captured:
+    @override_settings(RESEND_API_KEY='re_test_key', DEFAULT_FROM_EMAIL='noreply@example.test')
+    def test_registration_resend_rejection_returns_service_unavailable(self):
+        with patch('store.views.requests.post', return_value=Mock(status_code=503)):
+            with self.assertLogs('store.views', level='WARNING') as captured:
                 response = self.client.post('/api/create/', {
-                    'username': 'smtp-failure-student',
-                    'email': 'smtp-failure@gmail.com',
+                    'username': 'resend-failure-student',
+                    'email': 'resend-failure@gmail.com',
                     'password': 'LongEnough!567',
                 }, format='json')
 
         self.assertEqual(response.status_code, 503)
-        self.assertIn('SMTPServerDisconnected', captured.output[0])
-        self.assertNotIn('connection unexpectedly closed', response.data['detail'])
-        self.assertFalse(PendingRegistration.objects.filter(email='smtp-failure@gmail.com').exists())
+        self.assertNotIn('re_test_key', str(response.data) + str(captured.output))
+        self.assertNotIn('resend-failure@gmail.com', str(captured.output))
+        self.assertFalse(PendingRegistration.objects.filter(email='resend-failure@gmail.com').exists())
+
+    @override_settings(RESEND_API_KEY='re_test_key', DEFAULT_FROM_EMAIL='noreply@example.test')
+    def test_registration_resend_timeout_returns_service_unavailable(self):
+        with patch('store.views.requests.post', side_effect=requests.exceptions.Timeout('request timed out')):
+            with self.assertLogs('store.views', level='WARNING') as captured:
+                response = self.client.post('/api/create/', {
+                    'username': 'resend-timeout-student',
+                    'email': 'resend-timeout@gmail.com',
+                    'password': 'LongEnough!567',
+                }, format='json')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn('request timed out', str(captured.output))
+        self.assertNotIn('re_test_key', str(response.data) + str(captured.output))
+        self.assertFalse(PendingRegistration.objects.filter(email='resend-timeout@gmail.com').exists())
+
+    @override_settings(RESEND_API_KEY='re_test_key', DEFAULT_FROM_EMAIL='noreply@example.test')
+    def test_registration_accepts_username_with_spaces(self):
+        with patch('store.views.requests.post', return_value=Mock(status_code=200)):
+            response = self.client.post('/api/create/', {
+                'username': 'study helper',
+                'email': 'study-helper@gmail.com',
+                'password': 'LongEnough!567',
+            }, format='json')
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(PendingRegistration.objects.filter(
+            username='study helper',
+            email='study-helper@gmail.com',
+        ).exists())
 
     def create_pending_registration(self, *, username='otp-student', email='otp-student@gmail.com', otp='123456', attempts=0, expires_at=None, resend_at=None):
         now = timezone.now()
@@ -132,17 +169,35 @@ class NotesApiWorkflowTests(TestCase):
         self.assertEqual(duplicate.status_code, 400)
         self.assertFalse(PendingRegistration.objects.filter(email='duplicate@gmail.com').exists())
 
-    @override_settings(EMAIL_HOST='smtp.gmail.com', EMAIL_HOST_USER='noreply@gmail.com', EMAIL_HOST_PASSWORD='test-app-password')
-    def test_missing_smtp_configuration_returns_safe_503(self):
-        with override_settings(EMAIL_HOST_PASSWORD=''):
+    @override_settings(RESEND_API_KEY='re_test_key', DEFAULT_FROM_EMAIL='noreply@example.test')
+    def test_expired_pending_registration_does_not_block_username_reuse(self):
+        self.create_pending_registration(
+            username='reusable-student',
+            email='old-registration@gmail.com',
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+
+        with patch('store.views.requests.post', return_value=Mock(status_code=200)):
             response = self.client.post('/api/create/', {
-                'username': 'missing-smtp-user', 'email': 'missing-smtp@gmail.com', 'password': 'LongEnough!567'
+                'username': 'reusable-student',
+                'email': 'new-registration@gmail.com',
+                'password': 'LongEnough!567',
             }, format='json')
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(PendingRegistration.objects.filter(email='old-registration@gmail.com').exists())
+        self.assertTrue(PendingRegistration.objects.filter(email='new-registration@gmail.com').exists())
+
+    @override_settings(RESEND_API_KEY='', DEFAULT_FROM_EMAIL='noreply@example.test')
+    def test_missing_resend_configuration_returns_safe_503(self):
+        response = self.client.post('/api/create/', {
+            'username': 'missing-resend-user', 'email': 'missing-resend@gmail.com', 'password': 'LongEnough!567'
+        }, format='json')
 
         self.assertEqual(response.status_code, 503)
         self.assertIn('not configured', response.data['detail'])
-        self.assertNotIn('test-app-password', str(response.data))
-        self.assertFalse(PendingRegistration.objects.filter(email='missing-smtp@gmail.com').exists())
+        self.assertNotIn('re_test_key', str(response.data))
+        self.assertFalse(PendingRegistration.objects.filter(email='missing-resend@gmail.com').exists())
 
     def test_incorrect_expired_attempt_limited_and_used_codes_are_rejected(self):
         pending = self.create_pending_registration()
@@ -180,16 +235,17 @@ class NotesApiWorkflowTests(TestCase):
         self.assertEqual(reused.status_code, 400)
         self.assertFalse(PendingRegistration.objects.filter(email=pending.email).exists())
 
-    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', EMAIL_HOST_USER='noreply@gmail.com', DEFAULT_FROM_EMAIL='noreply@gmail.com')
+    @override_settings(RESEND_API_KEY='re_test_key', DEFAULT_FROM_EMAIL='noreply@example.test')
     def test_resend_sends_new_code_and_enforces_cooldown(self):
         pending = self.create_pending_registration(
             username='resend-student', email='resend-student@gmail.com',
             resend_at=timezone.now() - timedelta(seconds=1),
         )
-        response = self.client.post('/api/register/resend-otp/', {'email': pending.email}, format='json')
+        with patch('store.views.requests.post', return_value=Mock(status_code=200)) as resend_post:
+            response = self.client.post('/api/register/resend-otp/', {'email': pending.email}, format='json')
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(len(mail.outbox), 1)
-        resent_otp = mail.outbox[0].body.split('is ')[1].split('.')[0]
+        resend_post.assert_called_once()
+        resent_otp = resend_post.call_args.kwargs['json']['text'].split('is ')[1].split('.')[0]
         pending.refresh_from_db()
         self.assertTrue(check_password(resent_otp, pending.otp_hash))
         self.assertNotEqual(resent_otp, '123456')
@@ -202,14 +258,14 @@ class NotesApiWorkflowTests(TestCase):
         new_code = self.client.post('/api/register/verify-otp/', {'email': pending.email, 'otp': resent_otp}, format='json')
         self.assertEqual(new_code.status_code, 201)
 
-    @override_settings(EMAIL_HOST='smtp.gmail.com', EMAIL_HOST_USER='noreply@gmail.com', EMAIL_HOST_PASSWORD='test-app-password')
-    def test_resend_smtp_failure_keeps_current_code_valid(self):
+    @override_settings(RESEND_API_KEY='re_test_key', DEFAULT_FROM_EMAIL='noreply@example.test')
+    def test_resend_request_failure_keeps_current_code_valid(self):
         pending = self.create_pending_registration(
             username='resend-failure-student', email='resend-failure@gmail.com',
             resend_at=timezone.now() - timedelta(seconds=1),
         )
-        with patch('store.views.send_mail', side_effect=smtplib.SMTPServerDisconnected('connection unexpectedly closed')):
-            with self.assertLogs('store.views', level='ERROR'):
+        with patch('store.views.requests.post', side_effect=requests.exceptions.ConnectionError('connection failed')):
+            with self.assertLogs('store.views', level='WARNING'):
                 response = self.client.post('/api/register/resend-otp/', {'email': pending.email}, format='json')
 
         self.assertEqual(response.status_code, 503)
@@ -309,6 +365,14 @@ class GoogleLoginTests(TestCase):
         response = self.sign_in()
         self.assertEqual(response.status_code, 401)
         self.assertEqual(User.objects.count(), 0)
+
+    def test_missing_or_placeholder_client_id_returns_configuration_error(self):
+        for client_id in ('', 'your-google-client-id.apps.googleusercontent.com'):
+            with self.subTest(client_id=client_id), override_settings(GOOGLE_CLIENT_ID=client_id):
+                response = self.sign_in()
+                self.assertEqual(response.status_code, 503)
+
+        self.verify.assert_not_called()
 
     def test_unverified_email_is_rejected(self):
         self.verify.return_value['email_verified'] = False

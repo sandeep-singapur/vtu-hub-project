@@ -33,14 +33,15 @@ function loadGoogleScript() {
 export default function GoogleLoginButton({ onCredential, loading = false }) {
   const buttonRef = useRef(null);
   const [error, setError] = useState("");
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+  const hasPlaceholderClientId = /^your-(?:actual-)?google-client-id\.apps\.googleusercontent\.com$/i.test(clientId || "");
 
   useEffect(() => {
     let mounted = true;
     activeCredentialHandler = onCredential;
 
-    if (!clientId) {
-      setError("Google sign-in is not configured yet.");
+    if (!clientId || hasPlaceholderClientId) {
+      setError("Set a real Google Web Client ID in VITE_GOOGLE_CLIENT_ID to enable Google sign-in.");
       return () => { if (activeCredentialHandler === onCredential) activeCredentialHandler = undefined; };
     }
 
@@ -71,7 +72,7 @@ export default function GoogleLoginButton({ onCredential, loading = false }) {
       mounted = false;
       if (activeCredentialHandler === onCredential) activeCredentialHandler = undefined;
     };
-  }, [clientId, onCredential]);
+  }, [clientId, hasPlaceholderClientId, onCredential]);
 
   return <div className="google-login-wrap" aria-busy={loading}>
     <div className={`google-login-button${loading ? " is-loading" : ""}`} ref={buttonRef} />

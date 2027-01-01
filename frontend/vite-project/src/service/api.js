@@ -1,10 +1,7 @@
 import axios from "axios";
 
-const productionApi = "https://vtuhub-backend.onrender.com/api";
 const configuredBaseURL = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, "");
-const baseURL = import.meta.env.PROD
-    ? (configuredBaseURL === productionApi ? configuredBaseURL : productionApi)
-    : (configuredBaseURL || "/api");
+const baseURL = import.meta.env.PROD ? "/api" : (configuredBaseURL || "/api");
 
 const api = axios.create({ baseURL });
 
@@ -19,7 +16,8 @@ api.interceptors.response.use(
     (response) => response,
     async (error) => {
         const request = error.config;
-        if (error.response?.status !== 401 || !request || request._retried || request.url?.includes("/refresh/")) {
+        const isAuthRequest = /\/(token|login|google-login|create|register\/|refresh)\//.test(request?.url || "");
+        if (error.response?.status !== 401 || !request || request._retried || isAuthRequest) {
             return Promise.reject(error);
         }
 
@@ -46,7 +44,7 @@ api.interceptors.response.use(
 
 export const getErrorMessage = (error, fallback = "Something went wrong. Please try again.") => {
     const data = error?.response?.data;
-    if (typeof data === "string") return data;
+    if (typeof data === "string") return data.trimStart().startsWith("<") ? fallback : data;
     if (data?.detail) return data.detail;
     if (data && typeof data === "object") {
         return Object.entries(data)

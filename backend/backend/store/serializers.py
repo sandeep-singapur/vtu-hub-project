@@ -53,11 +53,15 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True)
 
     def validate(self, data):
-        username = data.get('username')
+        username = data.get('username').strip()
         password = data.get('password')
 
+        matching_user = User.objects.filter(username__iexact=username).first()
+        if matching_user is None:
+            raise serializers.ValidationError("Invalid username or password")
+
         user = authenticate(
-            username = username,
+            username = matching_user.username,
             password = password
         )
 

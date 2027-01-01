@@ -2,25 +2,23 @@
 
 ## Google sign-in setup
 
-1. In [Google Cloud Console](https://console.cloud.google.com/), create or select a project and configure its OAuth consent screen.
-2. Create an OAuth client ID with application type **Web application**.
-3. Add the frontend’s exact origins under **Authorized JavaScript origins**. For local Vite development, add `http://localhost:5173` and, if you use it, `http://127.0.0.1:5173`. Add the production site origin when deploying.
-4. Copy the client ID into `frontend/vite-project/.env.local` as `VITE_GOOGLE_CLIENT_ID` and into `backend/backend/.env` as `GOOGLE_CLIENT_ID`. The frontend and backend example files show the expected format. Use the same client ID on both sides, then restart both servers.
+1. In [Google Cloud Console](https://console.cloud.google.com/), create or select a project, configure its OAuth consent screen, and create an OAuth client ID with application type **Web application**.
+2. Under **Authorized JavaScript origins**, add `http://localhost:5173` (and `http://127.0.0.1:5173` if used) plus the deployed frontend origin `https://vtu-hub-project-frontend.vercel.app`. Add the exact Vercel preview origin too only when testing from that preview.
+3. Copy the real client ID—not a client secret—into `frontend/vite-project/.env.local` as `VITE_GOOGLE_CLIENT_ID` and into `backend/backend/.env` as `GOOGLE_CLIENT_ID`. Use the same ID on both sides. For local setup, copy `.env.example` to `.env.local` and replace its placeholder. Restart Vite after changing the value.
 
-This app uses Google Identity Services in popup mode: the browser callback sends the returned ID token to the Django API. A Google redirect URI and client secret are not needed for this flow. The backend verifies the token and its audience before using any account claims. Do not put a client secret in the frontend.
+This app uses Google Identity Services in popup mode: the browser callback sends the returned ID token to the Django API. A Google redirect URI and client secret are not needed for this flow. The backend verifies the token and its audience before using any account claims. Never put a client secret in the frontend or in any `VITE_` variable.
 
-For production, use HTTPS and configure the production frontend origin in Google Cloud Console and in Django’s `CORS_ALLOWED_ORIGINS`.
+For production, use HTTPS and configure the production frontend origin in Google Cloud Console. Vercel forwards `/api/*` requests to the Render backend, so browser API requests stay same-origin and do not depend on cross-origin CORS headers.
 
 ## Vercel production environment
 
-In Vercel, open **Project Settings → Environment Variables** and add these for Production, then redeploy:
+In Vercel, open **Project Settings → Environment Variables**, add this for Production (and Preview if testing preview deployments), then redeploy:
 
 | Key | Value |
 | --- | --- |
-| `VITE_API_BASE_URL` | `https://vtuhub-backend.onrender.com/api` |
 | `VITE_GOOGLE_CLIENT_ID` | The same Google Web Client ID configured as `GOOGLE_CLIENT_ID` on Render |
 
-Vite embeds these values when it builds the frontend. Production API requests are pinned to the Render API; local development uses `/api` through the Vite proxy.
+The Vercel rewrite proxies `/api/*` to `https://vtuhub-53jk.onrender.com/api/*`. Production frontend requests always use the relative `/api` path; local development uses `/api` through the Vite proxy to Django at `127.0.0.1:8000`. `VITE_API_BASE_URL` is only used outside production; do not set it to a value ending in `/api` if your code also adds `/api` to endpoint paths.
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
