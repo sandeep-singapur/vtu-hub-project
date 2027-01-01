@@ -11,13 +11,12 @@ The Blueprint uses `backend/backend/` as the service root, installs `requirement
 - `DATABASE_URL`: Render PostgreSQL internal URL. This takes precedence over `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`.
 - `CORS_ALLOWED_ORIGINS`: comma-separated frontend origins, without trailing slashes. For this deployment use `https://vtuhub-project-b7b7jz43s-ssandeepsingapur-6770.vercel.app,https://vtuhub-project.vercel.app`.
 - `CSRF_TRUSTED_ORIGINS`: derived from `CORS_ALLOWED_ORIGINS` and the Render hostname by Django settings; no separate environment variable is needed.
-- `EMAIL_DELIVERY_PROVIDER=resend`: use the Resend HTTPS API.
 - `RESEND_API_KEY`: Resend API key, stored only on the backend.
 - `DEFAULT_FROM_EMAIL`: sender address on your verified Resend domain, for example `VTUHub <mail@example.com>`.
 - `GOOGLE_CLIENT_ID`: Google Identity Services client ID used by the backend token verifier. Set the same client ID in the frontend's `VITE_GOOGLE_CLIENT_ID`.
 - `ALLOWED_HOSTS`: optional comma-separated custom hostnames. Render's `RENDER_EXTERNAL_HOSTNAME` is included automatically.
 - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`: optional explicit PostgreSQL settings used only when `DATABASE_URL` is absent.
-- For local development, `EMAIL_DELIVERY_PROVIDER=django` uses Django email. For automated local tests, set `EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend` and `DEFAULT_FROM_EMAIL=local@example.com` to keep messages in test memory.
+- For local transport tests, mock the Resend HTTP request. Run `python manage.py test store.test_email_delivery.ResendDeliveryTests`.
 - `MEDIA_ROOT`: upload directory. The Blueprint sets this to `/var/data`, mounted on its persistent disk.
 - `RENDER_EXTERNAL_HOSTNAME`: provided by Render and added to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` automatically.
 - `RENDER`: provided by Render; when `DEBUG` is unset, its presence makes the backend default to production mode.
@@ -57,6 +56,6 @@ The deploy check may report host-specific items until production hostnames and o
 
 ## Resend setup
 
-Add and verify your sending domain in Resend using the DNS records shown in its dashboard. Create an API key with sending permission. Set the three Resend delivery variables above in the Render backend environment. Redeploy after approval, then submit a test registration and check the Resend dashboard for delivery status. API acceptance does not guarantee inbox delivery.
+Add and verify your sending domain in Resend using the DNS records shown in its dashboard. Create an API key with sending permission. Set the two Resend delivery variables above in the Render backend environment. Redeploy after approval, then submit a test registration and check the Resend dashboard for delivery status. API acceptance does not guarantee inbox delivery.
 
 For initial testing, Resend allows `onboarding@resend.dev` with the account owner’s email as recipient. Use a verified domain for other recipients.

@@ -168,28 +168,9 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
-EMAIL_DELIVERY_PROVIDER = os.environ.get('EMAIL_DELIVERY_PROVIDER', 'django' if DEBUG else 'resend').lower()
+# Resend email delivery
 RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
-EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
-EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
-EMAIL_USE_SSL = os.environ.get(
-    'EMAIL_USE_SSL', str(EMAIL_PORT == 465)
-).lower() in ('true', '1', 'yes', 'on')
-# Django rejects a connection that enables both SSL and STARTTLS. Port 465
-# uses implicit SSL; other SMTP ports use STARTTLS unless explicitly disabled.
-EMAIL_USE_TLS = (
-    not EMAIL_USE_SSL
-    and os.environ.get('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes', 'on')
-)
-EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '30'))
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
-DEFAULT_FROM_EMAIL = os.environ.get(
-    'DEFAULT_FROM_EMAIL', EMAIL_HOST_USER if EMAIL_DELIVERY_PROVIDER == 'django' else ''
-)
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', '')
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES':['rest_framework_simplejwt.authentication.JWTAuthentication',],

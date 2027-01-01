@@ -1,7 +1,6 @@
-"""Email delivery through Resend or the configured Django email backend."""
+"""Email delivery through the Resend HTTP API."""
 import requests
 from django.conf import settings
-from django.core.mail import send_mail
 
 
 class EmailDeliveryError(Exception):
@@ -9,30 +8,12 @@ class EmailDeliveryError(Exception):
 
 
 def email_delivery_configured():
-    if settings.EMAIL_DELIVERY_PROVIDER == 'resend':
-        return bool(settings.RESEND_API_KEY.strip() and settings.DEFAULT_FROM_EMAIL.strip())
-    if settings.EMAIL_DELIVERY_PROVIDER == 'django':
-        if settings.EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend':
-            return bool(settings.EMAIL_HOST and settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD)
-        return bool(settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER)
-    return False
+    return bool(settings.RESEND_API_KEY.strip() and settings.DEFAULT_FROM_EMAIL.strip())
 
 
 def deliver_message(subject, message, recipients):
     if not email_delivery_configured():
-        raise EmailDeliveryError('Email delivery is not configured.')
-
-    if settings.EMAIL_DELIVERY_PROVIDER == 'django':
-        try:
-            accepted = send_mail(
-                subject, message, settings.DEFAULT_FROM_EMAIL or settings.EMAIL_HOST_USER, recipients,
-                fail_silently=False,
-            )
-        except Exception:
-            raise EmailDeliveryError('Django email delivery failed.') from None
-        if not accepted:
-            raise EmailDeliveryError('Django email delivery was not accepted.')
-        return
+        raise EmailDeliveryError('Resend email delivery is not configured.')
 
     try:
         response = requests.post(

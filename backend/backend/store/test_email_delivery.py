@@ -11,7 +11,6 @@ from .email_delivery import EmailDeliveryError, deliver_message
 
 
 @override_settings(
-    EMAIL_DELIVERY_PROVIDER='resend',
     RESEND_API_KEY='test-key',
     DEFAULT_FROM_EMAIL='VTUHub <mail@example.com>',
 )
@@ -55,7 +54,6 @@ class ResendDeliveryTests(SimpleTestCase):
 
 
 @override_settings(
-    EMAIL_DELIVERY_PROVIDER='resend',
     RESEND_API_KEY='test-key',
     DEFAULT_FROM_EMAIL='mail@example.com',
 )
