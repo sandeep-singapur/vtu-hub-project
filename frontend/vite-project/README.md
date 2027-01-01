@@ -18,7 +18,7 @@ In Vercel, open **Project Settings → Environment Variables**, add this for Pro
 | --- | --- |
 | `VITE_GOOGLE_CLIENT_ID` | The same Google Web Client ID configured as `GOOGLE_CLIENT_ID` on Render |
 
-The Vercel rewrite proxies `/api/*` to `https://vtuhub-backend.onrender.com/api/*`. Production frontend requests always use the relative `/api` path; local development uses `/api` through the Vite proxy to Django at `127.0.0.1:8000`.
+The Vercel rewrite proxies `/api/*` to `https://vtuhub-53jk.onrender.com/api/*`. Production frontend requests always use the relative `/api` path; local development uses `/api` through the Vite proxy to Django at `127.0.0.1:8000`. `VITE_API_BASE_URL` is only used outside production; do not set it to a value ending in `/api` if your code also adds `/api` to endpoint paths.
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
