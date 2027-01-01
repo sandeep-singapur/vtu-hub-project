@@ -21,10 +21,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-development-only-key')
+SECRET_KEY = os.environ.get("SECRET_KEY")
+if not SECRET_KEY:
+    raise ImproperlyConfigured('Set SECRET_KEY in the environment or local .env file.')
 DEBUG = os.environ.get('DEBUG', 'False' if os.environ.get('RENDER') else 'True').strip().lower() in ('true', '1', 'yes', 'on')
-if not DEBUG and (not os.environ.get('DJANGO_SECRET_KEY') or SECRET_KEY.startswith('django-insecure-')):
-    raise ImproperlyConfigured('Set DJANGO_SECRET_KEY to a strong secret in production.')
 
 default_hosts = 'localhost,127.0.0.1' if DEBUG else ''
 ALLOWED_HOSTS = [host.strip() for host in os.environ.get('ALLOWED_HOSTS', default_hosts).split(',') if host.strip()]
